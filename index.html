@@ -58,7 +58,7 @@ const b64d = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const DB = 'vk-gate';
 const idb = mode => new Promise((res, rej) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => res(r.result.transaction('k', mode).objectStore('k')); r.onerror = () => rej(r.error); });
 const keyGet = () => idb('readonly').then(s => new Promise(res => { const q = s.get('key'); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); })).catch(() => null);
-const keyPut = k => idb('readwrite').then(s => s.put(k, 'key')).catch(() => {});
+const keyPut = (k, name = 'key') => idb('readwrite').then(s => s.put(k, name)).catch(() => {});
 const keyDel = () => idb('readwrite').then(s => s.delete('key')).catch(() => {});
 async function openApp(key) {
   const res = await fetch('app.enc', { cache: 'no-cache' });
@@ -73,6 +73,10 @@ async function unwrap(pw) {
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
   const kek = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64d(kb.salt), iterations: kb.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
   const raw = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(kb.iv) }, kek, b64d(kb.wrapped));
+  // ключ для сохранений на GitHub: выводится из того же секрета, хранится на устройстве, наружу не выдаётся
+  const hk = await crypto.subtle.importKey('raw', raw, 'HKDF', false, ['deriveKey']);
+  const dataKey = await crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new TextEncoder().encode('vk-data-v1'), info: new TextEncoder().encode('state') }, hk, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  await keyPut(dataKey, 'dataKey');
   return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
 }
 const f = document.getElementById('f'), err = document.getElementById('err'), go = document.getElementById('go'), boot = document.getElementById('boot');
