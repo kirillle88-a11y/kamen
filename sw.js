@@ -1,5 +1,5 @@
 /* офлайн-кэш зашифрованной сборки */
-const CACHE = 'kamen-fb2e8dff2c';
+const CACHE = 'kamen-4a52bd519f';
 const SHELL = ['./', './index.html', './app.enc', './keybox.json', './manifest.webmanifest', './icons/icon.svg', './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
